@@ -73,3 +73,8 @@ The next implementation step is a minimal Android companion module with:
 - tests on the target Android version with actual Zepp Life records.
 
 Do not describe the feature as live or clinically validated until that bridge and on-device tests are completed.
+
+
+## Native companion status
+
+The new Android Studio project is in `android-health-bridge/`. It requests explicit read permissions for heart rate, resting heart rate, oxygen saturation, sleep sessions, and steps, then writes `Download/EDA/health_snapshot.json`. The user must manually refresh it and run `bash eda-health.sh` in Termux. Background monitoring and automatic handoff into EDA's main voice loop are not implemented yet. The companion APK has not been built or tested on a physical phone in this change, so do not treat it as verified.
