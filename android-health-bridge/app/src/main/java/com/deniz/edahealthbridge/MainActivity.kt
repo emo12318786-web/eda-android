@@ -15,6 +15,7 @@ import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import kotlinx.coroutines.launch
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
