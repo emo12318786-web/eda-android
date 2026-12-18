@@ -16,6 +16,7 @@ import com.deniz.eda.health.HealthConnectManager
 import androidx.health.connect.client.PermissionController
 import com.deniz.eda.ui.dashboard.DashboardActivity
 import com.deniz.eda.service.EdaForegroundService
+import com.deniz.eda.service.HealthMonitorService
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -41,7 +42,17 @@ class MainActivity : AppCompatActivity() {
     private val healthPermissionLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) { granted ->
-        android.util.Log.i("EDA-Health", "✅ مجوزها: $granted")
+        lifecycleScope.launch {
+            val currentPermissions = healthManager.getGrantedPermissions()
+            val allRequiredGranted = currentPermissions.containsAll(healthManager.requiredPermissions)
+            if (allRequiredGranted) {
+                refreshHealthCache()
+                startHealthMonitor()
+                android.util.Log.i("EDA-Health", "Health Connect permissions granted; monitoring started")
+            } else {
+                android.util.Log.w("EDA-Health", "Health Connect permissions incomplete: $granted")
+            }
+        }
     }
 
 
@@ -50,28 +61,25 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Settings.init(this)
-        // ═══ Health Connect — درخواست دسترسی ═══
+        // Health Connect: use existing grants first; request only when needed.
         healthManager = HealthConnectManager(this)
         CommandProcessor.initHealth(this)
-        
-        // ═══ یه بار cache رو پر کن (اولین بار) ═══
         lifecycleScope.launch {
-            try {
-                val hr = healthManager.getLatestHeartRate(1440)
-                val sleep = healthManager.getLastNightSleepHours()
-                val steps = healthManager.getTodaySteps()
-                CommandProcessor.updateCache(hr, sleep, steps)
-                android.util.Log.i("EDA-Health", "Initial cache: HR=$hr, Sleep=$sleep, Steps=$steps")
-            } catch (e: Exception) {
-                android.util.Log.e("EDA-Health", "Initial cache error: ${e.message}")
+            if (!healthManager.isAvailable()) {
+                android.util.Log.w("EDA-Health", "Health Connect is not available on this device")
+                return@launch
             }
-        }
-        
-        try {
-            android.util.Log.i("EDA-Health", "🔔 درخواست مجوز Health Connect")
-            healthPermissionLauncher.launch(healthManager.requiredPermissions)
-        } catch (e: Exception) {
-            android.util.Log.e("EDA-Health", "خطا: ${e.message}")
+            val granted = healthManager.getGrantedPermissions()
+            if (granted.containsAll(healthManager.requiredPermissions)) {
+                refreshHealthCache()
+                startHealthMonitor()
+            } else {
+                try {
+                    healthPermissionLauncher.launch(healthManager.requiredPermissions)
+                } catch (e: Exception) {
+                    android.util.Log.e("EDA-Health", "Could not request Health Connect permissions: ${e.message}", e)
+                }
+            }
         }
 
 
@@ -247,6 +255,31 @@ class MainActivity : AppCompatActivity() {
             gerekliIzinler.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         izinIstegi.launch(gerekliIzinler.toTypedArray())
+    }
+
+    private suspend fun refreshHealthCache() {
+        try {
+            val hr = healthManager.getLatestHeartRate(1440)
+            val sleep = healthManager.getLastNightSleepHours()
+            val steps = healthManager.getTodaySteps()
+            CommandProcessor.updateCache(hr, sleep, steps)
+            android.util.Log.i("EDA-Health", "Health cache refreshed: HR=$hr, Sleep=$sleep, Steps=$steps")
+        } catch (e: Exception) {
+            android.util.Log.e("EDA-Health", "Health cache refresh failed: ${e.message}", e)
+        }
+    }
+
+    private fun startHealthMonitor() {
+        try {
+            val intent = Intent(this, HealthMonitorService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("EDA-Health", "Could not start health monitor: ${e.message}", e)
+        }
     }
 
     private fun servisiBaslat() {
