@@ -65,14 +65,17 @@ def analyze(snapshot: dict[str, Any]) -> dict[str, Any]:
     hrv = number(metrics.get("hrv_ms"))
     stress = number(metrics.get("stress_score"))
 
-    if hr is not None:
-        if context == "rest" and hr >= 150:
+    # Prefer an explicitly recorded resting-heart-rate value when the latest
+    # sample has unknown context; do not misclassify activity heart rate as rest.
+    alert_hr = hr if context == "rest" else resting_hr
+    if alert_hr is not None:
+        if alert_hr >= 150:
             alerts.append({"level": "high", "code": "very_high_hr_at_rest",
                            "message": "ضربان قلب ثبت‌شده در حالت استراحت بسیار بالاست. بنشین، اندازه‌گیری را دوباره بررسی کن؛ اگر ادامه دارد یا علائم داری، فوراً کمک پزشکی بگیر."})
-        elif context == "rest" and hr >= 120:
+        elif alert_hr >= 120:
             alerts.append({"level": "caution", "code": "high_hr_at_rest",
                            "message": "ضربان قلب در حالت استراحت بالاتر از حد معمول است. چند دقیقه آرام بنشین و دوباره اندازه بگیر؛ اگر ادامه دارد یا حالت بد است، کمک پزشکی بگیر."})
-        elif context == "rest" and hr <= 40:
+        elif alert_hr <= 40:
             alerts.append({"level": "caution", "code": "low_hr_at_rest",
                            "message": "ضربان قلب ثبت‌شده در استراحت پایین است. دقت حسگر را بررسی کن؛ اگر سرگیجه، ضعف، درد قفسه سینه یا تنگی نفس داری، فوراً کمک پزشکی بگیر."})
         elif context not in ("rest", "activity"):
