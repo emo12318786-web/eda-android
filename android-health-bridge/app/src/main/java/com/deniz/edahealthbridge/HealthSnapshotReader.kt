@@ -42,12 +42,12 @@ class HealthSnapshotReader(private val client: HealthConnectClient) {
         )).records.maxByOrNull { it.time }
         if (oxygen != null) metrics.put("spo2_percent", oxygen.percentage.value)
 
-        val steps = client.readRecords(ReadRecordsRequest(
+        val stepRecords = client.readRecords(ReadRecordsRequest(
             recordType = StepsRecord::class,
             timeRangeFilter = TimeRangeFilter.between(dayStart, now),
             pageSize = 1000
-        )).records.sumOf { it.count }
-        metrics.put("steps_today", steps)
+        )).records
+        if (stepRecords.isNotEmpty()) metrics.put("steps_today", stepRecords.sumOf { it.count })
 
         val sleepRecords = client.readRecords(ReadRecordsRequest(
             recordType = SleepSessionRecord::class,
