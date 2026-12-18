@@ -45,7 +45,19 @@ class MainActivity : AppCompatActivity() {
         android.util.Log.i("EDA-Health", "Health Connect permissions granted: $allGranted")
         if (allGranted) {
             startHealthMonitor()
-            ref        // Health Connect: initialize the existing in-app integration.
+            refreshHealthCache()
+        } else {
+            android.util.Log.w("EDA-Health", "Health permissions were not fully granted; monitoring stays off.")
+        }
+    }
+
+
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        Settings.init(this)
+        // Health Connect: initialize the existing in-app integration.
         healthManager = HealthConnectManager(this)
         CommandProcessor.initHealth(this)
 
@@ -71,17 +83,7 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             android.util.Log.w("EDA-Health", "Health Connect is unavailable; health monitoring is disabled.")
-        }cache error: ${e.message}")
-            }
         }
-        
-        try {
-            android.util.Log.i("EDA-Health", "🔔 درخواست مجوز Health Connect")
-            healthPermissionLauncher.launch(healthManager.requiredPermissions)
-        } catch (e: Exception) {
-            android.util.Log.e("EDA-Health", "خطا: ${e.message}")
-        }
-
 
         // POST_NOTIFICATIONS (Android 13+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
