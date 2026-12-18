@@ -38,6 +38,7 @@ class HealthMonitorService : Service() {
         private const val HR_DANGER_LOW = 40
         private const val HR_WARNING_HIGH = 120
         private const val HR_WARNING_LOW = 50
+        private const val SLEEP_WARNING_HOURS = 6.0
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -53,6 +54,8 @@ class HealthMonitorService : Service() {
     private var lastHR: Int? = null
     private var highHRCount: Int = 0
     private var lowHRCount: Int = 0
+    private var lastHeartRateSampleTime: java.time.Instant? = null
+    private var lastSleepCheckDay: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -108,8 +111,24 @@ class HealthMonitorService : Service() {
         val hafta = calendar.get(Calendar.WEEK_OF_YEAR)
 
         // ۱. چک ضربان قلب (همیشه)
-        val hr = healthManager.getLatestHeartRate(20)
-        checkHeartRate(hr)
+        val sample = healthManager.getLatestHeartRateSample(20)
+        // Do not repeat an alert for the same wearable sample every 15 minutes.
+        if (sample != null && sample.second != lastHeartRateSampleTime) {
+            lastHeartRateSampleTime = sample.second
+            checkHeartRate(sample.first)
+        }
+
+        // Check the previous sleep session once each day, after 10:00.
+        // Missing data is not treated as insufficient sleep.
+        if (saat >= 10 && lastSleepCheckDay != gun) {
+            val sleepHours = healthManager.getLastNightSleepHours()
+            if (sleepHours != null && sleepHours < SLEEP_WARNING_HOURS) {
+                lastSleepCheckDay = gun
+                konus("deniz, son uyku süren yaklaşık ${DigitUtils.formatFloat(sleepHours)} saat. Bu süre kısa olabilir; bugün kendini yorgun hissedersen dinlenmeye çalış.")
+            } else if (sleepHours != null) {
+                lastSleepCheckDay = gun
+            }
+        }
 
         // User preference: do not send an automatic "Good morning" greeting/report.
         // No morning greeting is scheduled here.
@@ -165,12 +184,16 @@ class HealthMonitorService : Service() {
             
             // هشدار بالا (نه خطرناک)
             hr >= HR_WARNING_HIGH -> {
-                konus("deniz, nabzın $hr. Biraz yüksek, sakinleş.")
+                highHRCount = 0
+                lowHRCount = 0
+                konus("deniz, nabzın $hr. Biraz yüksek görünüyor; dinlen ve tekrar kontrol et.")
             }
             
             // هشدار پایین
             hr <= HR_WARNING_LOW -> {
-                konus("deniz, nabzın $hr. Biraz düşük.")
+                highHRCount = 0
+                lowHRCount = 0
+                konus("deniz, nabzın $hr. Biraz düşük görünüyor; kendini nasıl hissettiğine dikkat et.")
             }
             
             // عادی — ریست
