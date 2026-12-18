@@ -41,6 +41,7 @@ class HealthMonitorService : Service() {
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var monitorJob: Job? = null
     private lateinit var healthManager: HealthConnectManager
     
     // وضعیت ردیابی (برای اینکه هر چیز یک بار باشه)
@@ -65,14 +66,17 @@ class HealthMonitorService : Service() {
         val notification = buildNotification("🩺 Sağlık izleniyor...")
         startForeground(NOTIF_ID, notification)
 
-        serviceScope.launch {
-            while (isActive) {
-                try {
-                    monitorHealth()
-                } catch (e: Exception) {
-                    android.util.Log.e(TAG, "Monitor hata: ${e.message}")
+        // onStartCommand birden fazla kez çağrılabilir; paralel izleme döngüleri oluşturma.
+        if (monitorJob?.isActive != true) {
+            monitorJob = serviceScope.launch {
+                while (isActive) {
+                    try {
+                        monitorHealth()
+                    } catch (e: Exception) {
+                        android.util.Log.e(TAG, "Health monitor error: ${e.message}")
+                    }
+                    delay(CHECK_INTERVAL_MS)
                 }
-                delay(CHECK_INTERVAL_MS)
             }
         }
 
@@ -272,9 +276,10 @@ class HealthMonitorService : Service() {
         }
     }
 
+    // Sağlık uyarıları yalnızca EDA'nın mevcut sesli yanıt sistemiyle verilir.
+    // Foreground service bildirimi Android'in arka plan servis şartı için korunur.
     private fun konusVeNotify(mesaj: String) {
         konus(mesaj)
-        notifyAlert(mesaj)
     }
 
     // ─────────────────────────────────────
