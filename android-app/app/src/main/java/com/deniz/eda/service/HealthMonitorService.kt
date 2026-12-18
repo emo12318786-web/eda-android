@@ -247,8 +247,8 @@ class HealthMonitorService : Service() {
     }
 
     private fun konusVeNotify(mesaj: String) {
+        // User preference: health alerts are spoken by EDA only, not posted as alert notifications.
         konus(mesaj)
-        notifyAlert(mesaj)
     }
 
     // ─────────────────────────────────────
