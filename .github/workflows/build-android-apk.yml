@@ -19,7 +19,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+    env:
+      # Never publish an APK that cannot update the #735 installation.
+      EDA_EXPECTED_SIGNER_SHA256: fb015a3c80f5810ac38285539a9c36abf6a891f41f303eb2de3549d47356bd51
+      EDA_SIGNING_KEYSTORE_BASE64: ${{ secrets.EDA_SIGNING_KEYSTORE_BASE64 }}
+      EDA_SIGNING_STORE_PASSWORD: ${{ secrets.EDA_SIGNING_STORE_PASSWORD || 'android' }}
+      EDA_SIGNING_KEY_ALIAS: ${{ secrets.EDA_SIGNING_KEY_ALIAS || 'androiddebugkey' }}
+      EDA_SIGNING_KEY_PASSWORD: ${{ secrets.EDA_SIGNING_KEY_PASSWORD || 'android' }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,21 +37,36 @@ jobs:
           echo "Builds the integrated mainline EDA app, including Health Connect voice-only health monitoring and native Sherpa/Vosk status rows."
           git log -1 --format="%h %s"
 
-      # Keep one repository-local debug signing identity across CI builds so Android
-      # can update the installed APK instead of reporting a signature conflict.
-      # The same cache key is intentionally reused for every standard/freshinstall build.
-      - name: Restore stable debug keystore
+      # A keystore secret, when configured, takes precedence over the old cache.
+      # The private signing key cannot be reconstructed from an APK or its fingerprint.
+      - name: Restore cached signing keystore
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: eda-debug-signing-key-v1
 
-      - name: Ensure debug keystore exists
+      - name: Load original signing keystore and reject signature mismatch
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "${EDA_SIGNING_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$EDA_SIGNING_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
+            chmod 600 ~/.android/debug.keystore
+            echo "Loaded signing keystore from EDA_SIGNING_KEYSTORE_BASE64 secret."
           fi
+          if [ ! -s ~/.android/debug.keystore ]; then
+            echo "::error::Original EDA #735 signing keystore is unavailable. Add repository secret EDA_SIGNING_KEYSTORE_BASE64 (base64-encoded original .jks/.keystore); do not generate a replacement key."
+            exit 1
+          fi
+          ACTUAL_CERT="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass "$EDA_SIGNING_STORE_PASSWORD" -alias "$EDA_SIGNING_KEY_ALIAS" | awk -F': ' '/SHA256:|SHA-256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+          echo "Expected #735 signer: $EDA_EXPECTED_SIGNER_SHA256"
+          echo "Available keystore signer: $ACTUAL_CERT"
+          if [ "$ACTUAL_CERT" != "$EDA_EXPECTED_SIGNER_SHA256" ]; then
+            echo "::error::Signing certificate does not match installed EDA #735. Build stopped to protect the installed app and its data."
+            exit 1
+          fi
+          echo "Original #735 signing identity verified."
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -172,15 +194,15 @@ jobs:
           test -s "$KEY"
           # Force the final APK to use the exact repository-stable CI keystore.
           # Gradle's default debug signer can differ from this key in some CI setups.
-          "$APKSIGNER" sign --ks "$KEY" --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android "$APK"
+          "$APKSIGNER" sign --ks "$KEY" --ks-key-alias "$EDA_SIGNING_KEY_ALIAS" \
+            --ks-pass "pass:$EDA_SIGNING_STORE_PASSWORD" --key-pass "pass:$EDA_SIGNING_KEY_PASSWORD" "$APK"
           FRESH_APK="app/build/outputs/apk/freshinstall/debug/app-freshinstall-debug.apk"
           test -s "$FRESH_APK"
-          "$APKSIGNER" sign --ks "$KEY" --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android "$FRESH_APK"
+          "$APKSIGNER" sign --ks "$KEY" --ks-key-alias "$EDA_SIGNING_KEY_ALIAS" \
+            --ks-pass "pass:$EDA_SIGNING_STORE_PASSWORD" --key-pass "pass:$EDA_SIGNING_KEY_PASSWORD" "$FRESH_APK"
           "$APKSIGNER" verify --verbose --print-certs "$FRESH_APK" | tee ../eda-freshinstall-signature-report.txt
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee ../eda-signature-report.txt
-          keytool -list -v -keystore "$KEY" -storepass android -alias androiddebugkey > ../eda-keystore-report.txt
+          keytool -list -v -keystore "$KEY" -storepass "$EDA_SIGNING_STORE_PASSWORD" -alias "$EDA_SIGNING_KEY_ALIAS" > ../eda-keystore-report.txt
           APK_CERT="$(grep 'Signer #1 certificate SHA-256 digest' ../eda-signature-report.txt | awk '{print $NF}' | tr '[:upper:]' '[:lower:]')"
           KEY_CERT="$(grep -E 'SHA256:|SHA-256:' ../eda-keystore-report.txt | head -1 | awk '{print $NF}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           echo "=== CI keystore certificate SHA-256 (normalized) ===" >> ../eda-signature-report.txt
@@ -191,7 +213,11 @@ jobs:
             echo "ERROR: APK signer does not match the CI keystore."
             exit 1
           fi
-          echo "Signature verification and signer-to-keystore match passed."
+          if [ "$APK_CERT" != "$EDA_EXPECTED_SIGNER_SHA256" ]; then
+            echo "::error::APK signer is not the original EDA #735 certificate. Refusing to publish an incompatible update."
+            exit 1
+          fi
+          echo "Signature verification passed: APK matches the original EDA #735 signer."
 
       - name: Upload signing diagnostic report
         if: always()
