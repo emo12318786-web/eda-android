@@ -37,7 +37,7 @@ jobs:
           echo "Builds the integrated mainline EDA app, including Health Connect voice-only health monitoring and native Sherpa/Vosk status rows."
           git log -1 --format="%h %s"
 
-      - name: Load original signing keystore and reject signature mismatch
+      - name: Load permanent signing keystore and verify fingerprint
         shell: bash
         run: |
           set -euo pipefail
@@ -52,13 +52,13 @@ jobs:
           chmod 600 ~/.android/debug.keystore
           echo "Loaded permanent EDA signing keystore from GitHub Actions secret."
           ACTUAL_CERT="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass "$EDA_SIGNING_STORE_PASSWORD" -alias "$EDA_SIGNING_KEY_ALIAS" | awk -F': ' '/SHA256:|SHA-256:/ {gsub(":", "", $2); print tolower($2); exit}')"
-          echo "Expected #735 signer: $EDA_EXPECTED_SIGNER_SHA256"
+          echo "Expected permanent signer: $EDA_EXPECTED_SIGNER_SHA256"
           echo "Available keystore signer: $ACTUAL_CERT"
           if [ "$ACTUAL_CERT" != "$EDA_EXPECTED_SIGNER_SHA256" ]; then
-            echo "::error::Signing certificate does not match installed EDA #735. Build stopped to protect the installed app and its data."
+            echo "::error::Signing certificate does not match the configured permanent EDA identity. Build stopped; no APK will be published."
             exit 1
           fi
-          echo "Original #735 signing identity verified."
+          echo "Permanent EDA signing identity verified."
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -206,10 +206,11 @@ jobs:
             exit 1
           fi
           if [ "$APK_CERT" != "$EDA_EXPECTED_SIGNER_SHA256" ]; then
-            echo "::error::APK signer is not the original EDA #735 certificate. Refusing to publish an incompatible update."
+            echo "::error::APK signer is not the configured permanent EDA certificate. Refusing to publish an incompatible build."
             exit 1
           fi
-          echo "Signature verification passed: APK matches the permanent EDA signing identity."\n          { echo 'EDA permanent signing certificate SHA-256'; echo "$APK_CERT"; echo "Alias: $EDA_SIGNING_KEY_ALIAS"; } > ../eda-signing-fingerprint.txt
+          echo "Signature verification passed: APK matches the permanent EDA signing identity."
+          { echo "EDA permanent signing certificate SHA-256"; echo "$APK_CERT"; echo "Alias: $EDA_SIGNING_KEY_ALIAS"; } > ../eda-signing-fingerprint.txt
 
       - name: Upload signing diagnostic report
         if: always()
@@ -219,6 +220,7 @@ jobs:
           path: |
             eda-signature-report.txt
             eda-keystore-report.txt
+            eda-signing-fingerprint.txt
           if-no-files-found: ignore
           retention-days: 30
 
