@@ -1,0 +1,6 @@
+EDA permanent signing certificate SHA-256
+c4442119664ce195f2716c1fe278015cc9f62fa311238aee1f9e89f75795c726
+Alias: eda2026signing
+Generated: 2026-12-20
+
+This file contains public certificate metadata only. The private key is not stored in the repository; it must remain backed up securely and be provided to GitHub Actions through repository secrets.
