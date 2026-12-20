@@ -20,12 +20,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Never publish an APK that cannot update the #735 installation.
-      EDA_EXPECTED_SIGNER_SHA256: fb015a3c80f5810ac38285539a9c36abf6a891f41f303eb2de3549d47356bd51
+      # Permanent EDA signing identity. The private keystore is stored only in Actions secrets.
+      EDA_EXPECTED_SIGNER_SHA256: c4442119664ce195f2716c1fe278015cc9f62fa311238aee1f9e89f75795c726
       EDA_SIGNING_KEYSTORE_BASE64: ${{ secrets.EDA_SIGNING_KEYSTORE_BASE64 }}
-      EDA_SIGNING_STORE_PASSWORD: ${{ secrets.EDA_SIGNING_STORE_PASSWORD || 'android' }}
-      EDA_SIGNING_KEY_ALIAS: ${{ secrets.EDA_SIGNING_KEY_ALIAS || 'androiddebugkey' }}
-      EDA_SIGNING_KEY_PASSWORD: ${{ secrets.EDA_SIGNING_KEY_PASSWORD || 'android' }}
+      EDA_SIGNING_STORE_PASSWORD: ${{ secrets.EDA_SIGNING_STORE_PASSWORD }}
+      EDA_SIGNING_KEY_ALIAS: ${{ secrets.EDA_SIGNING_KEY_ALIAS }}
+      EDA_SIGNING_KEY_PASSWORD: ${{ secrets.EDA_SIGNING_KEY_PASSWORD }}
 
     steps:
       - name: Checkout
@@ -37,28 +37,20 @@ jobs:
           echo "Builds the integrated mainline EDA app, including Health Connect voice-only health monitoring and native Sherpa/Vosk status rows."
           git log -1 --format="%h %s"
 
-      # A keystore secret, when configured, takes precedence over the old cache.
-      # The private signing key cannot be reconstructed from an APK or its fingerprint.
-      - name: Restore cached signing keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: eda-debug-signing-key-v1
-
       - name: Load original signing keystore and reject signature mismatch
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p ~/.android
-          if [ -n "${EDA_SIGNING_KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$EDA_SIGNING_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
-            chmod 600 ~/.android/debug.keystore
-            echo "Loaded signing keystore from EDA_SIGNING_KEYSTORE_BASE64 secret."
-          fi
-          if [ ! -s ~/.android/debug.keystore ]; then
-            echo "::error::Original EDA #735 signing keystore is unavailable. Add repository secret EDA_SIGNING_KEYSTORE_BASE64 (base64-encoded original .jks/.keystore); do not generate a replacement key."
-            exit 1
-          fi
+          for name in EDA_SIGNING_KEYSTORE_BASE64 EDA_SIGNING_STORE_PASSWORD EDA_SIGNING_KEY_ALIAS EDA_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required repository Actions secret $name is missing. Configure all four EDA signing secrets before building."
+              exit 1
+            fi
+          done
+          printf '%s' "$EDA_SIGNING_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
+          echo "Loaded permanent EDA signing keystore from GitHub Actions secret."
           ACTUAL_CERT="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass "$EDA_SIGNING_STORE_PASSWORD" -alias "$EDA_SIGNING_KEY_ALIAS" | awk -F': ' '/SHA256:|SHA-256:/ {gsub(":", "", $2); print tolower($2); exit}')"
           echo "Expected #735 signer: $EDA_EXPECTED_SIGNER_SHA256"
           echo "Available keystore signer: $ACTUAL_CERT"
@@ -217,7 +209,7 @@ jobs:
             echo "::error::APK signer is not the original EDA #735 certificate. Refusing to publish an incompatible update."
             exit 1
           fi
-          echo "Signature verification passed: APK matches the original EDA #735 signer."
+          echo "Signature verification passed: APK matches the permanent EDA signing identity."\n          { echo 'EDA permanent signing certificate SHA-256'; echo "$APK_CERT"; echo "Alias: $EDA_SIGNING_KEY_ALIAS"; } > ../eda-signing-fingerprint.txt
 
       - name: Upload signing diagnostic report
         if: always()
