@@ -252,3 +252,4 @@ jobs:
 # Rebuild after the permanent signing secrets were configured.
 # Rebuild after correcting PKCS12 key password handling.
 # Rebuild with the configured certificate fingerprint restored.
+# Rebuild after unifying PKCS12 signing password handling.
