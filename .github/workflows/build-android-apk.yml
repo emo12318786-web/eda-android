@@ -250,3 +250,4 @@ jobs:
 
 # Rebuild requested after the Gemma 3 1B-only changes.
 # Rebuild after the permanent signing secrets were configured.
+# Rebuild after correcting PKCS12 key password handling.
