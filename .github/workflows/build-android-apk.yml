@@ -249,3 +249,4 @@ jobs:
           retention-days: 30
 
 # Rebuild requested after the Gemma 3 1B-only changes.
+# Rebuild after the permanent signing secrets were configured.
