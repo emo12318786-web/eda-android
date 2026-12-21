@@ -48,7 +48,7 @@ class HealthMonitorService : Service() {
     // وضعیت ردیابی (برای اینکه هر چیز یک بار باشه)
     private var lastNightReminder: Int = -1        // روز سال
     private var lastWeeklyReport: Int = -1         // هفته سال
-    private var lastQuestionAsk: Int = -1          // ساعت
+    private var lastQuestionAsk: Int = -1          // روز سال
     
     // آخرین ضربان برای تشخیص الگو
     private var lastHR: Int? = null
@@ -141,8 +141,8 @@ class HealthMonitorService : Service() {
 
         // User preference: no automatic lunch-time "take a little rest" prompt.
         // Keep only the existing evening check-in at 19:00.
-        if (saat == 19 && lastQuestionAsk != saat) {
-            lastQuestionAsk = saat
+        if (saat == 19 && lastQuestionAsk != gun) {
+            lastQuestionAsk = gun
             askDailyQuestion(saat)
         }
 
