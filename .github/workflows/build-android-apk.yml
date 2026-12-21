@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Permanent EDA signing identity. The private keystore is stored only in Actions secrets.
-      EDA_EXPECTED_SIGNER_SHA256: b30f547458ea469b25aa5098ed26f2d218f239e16dee1809be1c7dd228f3162e
+      EDA_EXPECTED_SIGNER_SHA256: c4442119664ce195f2716c1fe278015cc9f62fa311238aee1f9e89f75795c726
       EDA_SIGNING_KEYSTORE_BASE64: ${{ secrets.EDA_SIGNING_KEYSTORE_BASE64 }}
       EDA_SIGNING_STORE_PASSWORD: ${{ secrets.EDA_SIGNING_STORE_PASSWORD }}
       EDA_SIGNING_KEY_ALIAS: ${{ secrets.EDA_SIGNING_KEY_ALIAS }}
