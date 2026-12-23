@@ -167,6 +167,16 @@ object Settings {
         get() = getBool("incoming_call_announcement_enabled", true)
         set(v) = setBool("incoming_call_announcement_enabled", v)
 
+    // Sesli saat duyurusu: her yarım saatte bir.
+    var halfHourlyClockEnabled: Boolean
+        get() = getBool("half_hourly_clock_enabled", true)
+        set(v) = setBool("half_hourly_clock_enabled", v)
+
+    // Her akşam 22:00'de ertesi günün hava tahmini ve kıyafet önerisi.
+    var tomorrowWeatherEnabled: Boolean
+        get() = getBool("tomorrow_weather_enabled", true)
+        set(v) = setBool("tomorrow_weather_enabled", v)
+
     var conversationHistoryEnabled: Boolean
         get() = getBool("conversation_history_enabled", true)
         set(v) = setBool("conversation_history_enabled", v)
