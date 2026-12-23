@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         Settings.init(this)
+        com.deniz.eda.receiver.AnnouncementScheduler.refresh(this)
         // Health Connect: use existing grants first; request only when needed.
         healthManager = HealthConnectManager(this)
         CommandProcessor.initHealth(this)
