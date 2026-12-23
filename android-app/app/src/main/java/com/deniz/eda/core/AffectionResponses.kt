@@ -37,14 +37,13 @@ object AffectionResponses {
               "günaydın", "gunaydin", "iyi akşamlar", "iyi aksamlar",
               "iyi geceler", "iyi günler", "iyi gunler",
               "hoş geldin", "hos geldin", "naber", "ne haber")) {
+            // Use neutral greetings at every hour. Do not initiate a
+            // "how are you?" check-in or announce that evening has arrived.
             return listOf(
                 "Merhaba $hitap!",
                 "Selam $hitap, hoş geldin!",
                 "Merhaba, seni dinliyorum $hitap.",
-                "Günaydın $hitap!",
-                "İyi geceler $hitap!",
-                "Hoş geldin $hitap!",
-                "İyiyim $hitap, sen nasılsın?"
+                "Hoş geldin $hitap!"
             ).random()
         }
 
