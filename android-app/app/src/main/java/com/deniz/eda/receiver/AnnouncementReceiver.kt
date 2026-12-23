@@ -28,7 +28,7 @@ class AnnouncementReceiver : BroadcastReceiver() {
         when (action) {
             AnnouncementScheduler.ACTION_TIME -> {
                 if (!Settings.halfHourlyClockEnabled) return
-                val now = java.text.SimpleDateFormat("HH:mm", Locale("tr", "TR")).format(java.util.Date())
+                val now = java.text.SimpleDateFormat("h:mm a", Locale("en", "US")).format(java.util.Date())
                 speak(context, "Saat $now.")
                 AnnouncementScheduler.scheduleNextTime(context)
             }
