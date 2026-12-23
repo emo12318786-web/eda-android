@@ -32,6 +32,21 @@ class AnnouncementReceiver : BroadcastReceiver() {
                 speak(context, "Saat $now.")
                 AnnouncementScheduler.scheduleNextTime(context)
             }
+            AnnouncementScheduler.ACTION_TODAY_WEATHER -> {
+                if (!Settings.todayWeatherEnabled) return
+                val pending = goAsync()
+                thread(name = "EDA-today-weather") {
+                    try {
+                        speak(context, todayWeather(context))
+                    } catch (e: Exception) {
+                        Log.e("EDA-Announcements", "Today's forecast failed: ${e.message}", e)
+                        speak(context, "Bugünün hava durumu şu anda alınamıyor. İnternet bağlantısını kontrol edebilirsin.")
+                    } finally {
+                        AnnouncementScheduler.scheduleNextTodayWeather(context)
+                        pending.finish()
+                    }
+                }
+            }
             AnnouncementScheduler.ACTION_WEATHER -> {
                 if (!Settings.tomorrowWeatherEnabled) return
                 val pending = goAsync()
@@ -122,6 +137,65 @@ class AnnouncementReceiver : BroadcastReceiver() {
             val windText = if (!wind.isNaN()) " Rüzgâr saatte yaklaşık ${wind.toInt()} kilometre." else ""
             val feelsText = if (!feelsTemp.isNaN()) " Hissedilen sıcaklık yaklaşık ${feelsTemp.toInt()} derece." else ""
             return "Yarın, $dateText için hava tahmini: $conditions, sıcaklık yaklaşık ${temp.toInt()} derece.$feelsText$rainText$windText $clothing"
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun todayWeather(context: Context): String {
+        val location = getLocation(context)
+        val lat = location?.latitude ?: 38.08
+        val lon = location?.longitude ?: 46.29
+        val url = URL(
+            "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m" +
+                "&forecast_days=2&timezone=auto"
+        )
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 12000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "EDA-Android/1.7")
+        }
+        try {
+            if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
+            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val hourly = json.getJSONObject("hourly")
+            val times = hourly.getJSONArray("time")
+            val temps = hourly.getJSONArray("temperature_2m")
+            val feels = hourly.getJSONArray("apparent_temperature")
+            val rain = hourly.getJSONArray("precipitation_probability")
+            val codes = hourly.getJSONArray("weather_code")
+            val winds = hourly.getJSONArray("wind_speed_10m")
+            val today = LocalDate.now().toString()
+            val indices = (0 until times.length()).filter { times.optString(it).startsWith(today) }
+            if (indices.isEmpty()) throw IllegalStateException("No forecast for today")
+            val nowHour = LocalDateTime.now().hour
+            val chosen = indices.minByOrNull { i ->
+                kotlin.math.abs((times.optString(i).substringAfter('T').take(2).toIntOrNull() ?: nowHour) - nowHour)
+            } ?: throw IllegalStateException("No current hour")
+            val validTemps = indices.mapNotNull { i ->
+                val value = temps.optDouble(i, Double.NaN)
+                if (value.isNaN()) null else value
+            }
+            val temp = temps.optDouble(chosen, Double.NaN)
+            val feelsTemp = feels.optDouble(chosen, temp)
+            val rainChance = indices.map { rain.optInt(it, -1) }.filter { it >= 0 }.maxOrNull() ?: rain.optInt(chosen, -1)
+            val code = codes.optInt(chosen, -1)
+            val wind = winds.optDouble(chosen, Double.NaN)
+            if (temp.isNaN() || validTemps.isEmpty()) throw IllegalStateException("Temperature unavailable")
+            val dateText = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR")))
+            val conditions = weatherText(code)
+            val clothing = when {
+                feelsTemp <= 5 -> "Hava oldukça soğuk; kalın mont ve sıcak katmanlar giy."
+                feelsTemp <= 12 -> "Hava soğuk; sıcak tutan mont giy."
+                feelsTemp <= 18 -> "Hava serin; ince mont veya ceket al. Kalın mont şart değil."
+                else -> "Kalın mont gerekmiyor; hafif kıyafetler yeterli olabilir."
+            }
+            val rainText = if (rainChance >= 0) " Gün içindeki yağış ihtimali yüzde $rainChance'a kadar çıkabilir." else ""
+            val windText = if (!wind.isNaN()) " Rüzgâr saatte yaklaşık ${wind.toInt()} kilometre." else ""
+            val feelsText = if (!feelsTemp.isNaN()) " Hissedilen sıcaklık yaklaşık ${feelsTemp.toInt()} derece." else ""
+            return "Bugün, $dateText: $conditions, sıcaklık yaklaşık ${temp.toInt()} derece. Günün tahmini en düşük ${validTemps.minOrNull()!!.toInt()}, en yüksek ${validTemps.maxOrNull()!!.toInt()} derece.$feelsText$rainText$windText $clothing"
         } finally {
             connection.disconnect()
         }
