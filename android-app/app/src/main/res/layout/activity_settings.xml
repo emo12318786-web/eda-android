@@ -229,6 +229,49 @@
                 android:layout_marginTop="4dp" />
         </LinearLayout>
 
+        <!-- CARD: Saat ve hava durumu duyuruları -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/card_settings"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🕒  SAAT VE HAVA DURUMU"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="@color/purple_end"
+                android:layout_marginBottom="8dp" />
+
+            <Switch
+                android:id="@+id/halfHourlyClockSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Her yarım saatte bir saati sesli söyle"
+                android:textColor="@color/text_primary"
+                android:paddingVertical="8dp" />
+
+            <Switch
+                android:id="@+id/tomorrowWeatherSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Her akşam 22:00'de yarının hava durumunu söyle"
+                android:textColor="@color/text_primary"
+                android:paddingVertical="8dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Hava tahmini internet üzerinden alınır. Eda sıcaklığı, hissedilen sıcaklığı, yağış ve rüzgârı söyleyerek kalın mont gerekip gerekmediğini önerir. Konum alınamazsa Tebriz tahmini kullanılır."
+                android:textColor="@color/text_muted"
+                android:textSize="12sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
         <!-- CARD: Telefon duyuruları -->
         <LinearLayout
             android:layout_width="match_parent"
