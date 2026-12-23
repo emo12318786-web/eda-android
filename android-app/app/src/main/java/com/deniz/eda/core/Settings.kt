@@ -177,6 +177,11 @@ object Settings {
         get() = getBool("tomorrow_weather_enabled", true)
         set(v) = setBool("tomorrow_weather_enabled", v)
 
+    // Weather announcement for today at 08:00 and 14:00.
+    var todayWeatherEnabled: Boolean
+        get() = getBool("today_weather_enabled", true)
+        set(v) = setBool("today_weather_enabled", v)
+
     var conversationHistoryEnabled: Boolean
         get() = getBool("conversation_history_enabled", true)
         set(v) = setBool("conversation_history_enabled", v)
