@@ -127,6 +127,19 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<Switch>(R.id.todayWeatherSwitch).apply {
+            isChecked = Settings.todayWeatherEnabled
+            setOnCheckedChangeListener { _, checked ->
+                Settings.todayWeatherEnabled = checked
+                com.deniz.eda.receiver.AnnouncementScheduler.refresh(this@SettingsActivity)
+                Toast.makeText(
+                    this@SettingsActivity,
+                    if (checked) "Bugünün hava durumu 08:00 ve 14:00'te duyurulacak" else "Günün hava durumu duyurusu kapatıldı",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
         findViewById<Switch>(R.id.conversationHistorySwitch).apply {
             isChecked = Settings.conversationHistoryEnabled
             setOnCheckedChangeListener { _, checked ->
