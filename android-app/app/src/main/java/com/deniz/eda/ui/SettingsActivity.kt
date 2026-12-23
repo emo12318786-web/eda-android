@@ -77,6 +77,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         Settings.init(this)
+        com.deniz.eda.receiver.AnnouncementScheduler.refresh(this)
         applySelectedTheme()
         gemmaSessions = GemmaSessionManager(applicationContext)
 
