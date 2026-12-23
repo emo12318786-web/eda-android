@@ -256,6 +256,14 @@
                 android:paddingVertical="8dp" />
 
             <Switch
+                android:id="@+id/todayWeatherSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Bugünün hava durumunu günde iki kez söyle (08:00 ve 14:00)"
+                android:textColor="@color/text_primary"
+                android:paddingVertical="8dp" />
+
+            <Switch
                 android:id="@+id/tomorrowWeatherSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -266,7 +274,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Hava tahmini internet üzerinden alınır. Eda sıcaklığı, hissedilen sıcaklığı, yağış ve rüzgârı söyleyerek kalın mont gerekip gerekmediğini önerir. Konum alınamazsa Tebriz tahmini kullanılır."
+                android:text="Hava tahmini internet üzerinden alınır. Eda bugünün hava durumunu 08:00 ve 14:00’te, yarının tahminini ise her akşam 22:00’de söyler. Sıcaklık, hissedilen sıcaklık, yağış ve rüzgâra göre mont önerisi verir. Konum alınamazsa Tebriz tahmini kullanılır."
                 android:textColor="@color/text_muted"
                 android:textSize="12sp"
                 android:layout_marginTop="4dp" />
