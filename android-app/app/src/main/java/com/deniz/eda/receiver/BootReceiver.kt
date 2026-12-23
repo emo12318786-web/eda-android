@@ -22,6 +22,9 @@ class BootReceiver : BroadcastReceiver() {
         val servisIntent = Intent(context, EdaForegroundService::class.java)
         ContextCompat.startForegroundService(context, servisIntent)
         
+        // Restore daily and half-hour announcements after reboot.
+        com.deniz.eda.receiver.AnnouncementScheduler.refresh(context)
+
         // ═══ Battery Notifier (bağımsız pil servisi) ═══
     }
 }
