@@ -85,6 +85,7 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
     private var hatirlatmaJob: Job? = null
     private var dinlemeAktif = false
     private var ttsHazir = false
+    @Volatile private var pendingAnnouncementText: String? = null
     private var retryJob: Job? = null
     private var retryAttempt = 0
     @Volatile private var wakeLock: PowerManager.WakeLock? = null
@@ -503,11 +504,17 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
             }
 
             "ACTION_SPEAK" -> {
-                // 🔊 از HealthMonitor بیاد — TTS خودکار
+                // Announcements (clock/weather/battery) must not be silently
+                // discarded while the voice recognizer is listening.
                 val text = intent.getStringExtra("text") ?: ""
                 if (text.isNotBlank()) {
-                    android.util.Log.i("EDA-Health", "Auto-speak: $text")
-                    konus(text) { }
+                    android.util.Log.i("EDA-Announcements", "Speak request: $text")
+                    if (!ttsHazir) {
+                        pendingAnnouncementText = text
+                        android.util.Log.i("EDA-Announcements", "TTS not ready; queued announcement")
+                    } else {
+                        speakAnnouncement(text)
+                    }
                 }
             }
 
@@ -579,8 +586,16 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
             tts.language = Locale("tr", "TR")
         }
         ttsHazir = true
-        // TTS hazir olur olmaz dinlemeye basla (konusma tanima mevcutsa).
-        if (speechRecognizer != null) baslatDinleme()
+        // Alarm may start the service before Android's TTS engine is ready.
+        // Keep the announcement and speak it as soon as initialization finishes.
+        val pending = pendingAnnouncementText
+        if (!pending.isNullOrBlank()) {
+            pendingAnnouncementText = null
+            serviceScope.launch { speakAnnouncement(pending) }
+        } else if (speechRecognizer != null) {
+            // TTS hazir olur olmaz dinlemeye basla (konusma tanima mevcutsa).
+            baslatDinleme()
+        }
     }
 
     // --- PIL BILDIRIMI (هر N دقیقه، فقط اگه mod == AKTIF یا UYKU) ---
@@ -1342,6 +1357,34 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
     // تست: متن را در لاگ چاپ کن
     private fun ttsTest(metin: String) {
         android.util.Log.i("EDA-TTS", "TTS metin: $metin")
+    }
+
+    /**
+     * Temporarily pauses speech recognition so scheduled announcements are
+     * audible even while EDA is in active listening mode, then resumes it.
+     */
+    private fun speakAnnouncement(text: String) {
+        if (!ttsHazir) {
+            pendingAnnouncementText = text
+            return
+        }
+        val shouldResumeListening = mod == Mod.AKTIF && !Settings.derinUyku
+        if (dinlemeAktif) {
+            try {
+                speechRecognizer?.cancel()
+            } catch (e: Exception) {
+                android.util.Log.w("EDA-Announcements", "Could not pause recognizer: ${e.message}")
+            }
+            dinlemeAktif = false
+        }
+        konus(text) {
+            if (shouldResumeListening && mod == Mod.AKTIF && !Settings.derinUyku) {
+                serviceScope.launch {
+                    delay(350L)
+                    if (!dinlemeAktif) baslatDinleme()
+                }
+            }
+        }
     }
 
     private fun konus(metin: String, tamamlaninca: (() -> Unit)? = null) {
