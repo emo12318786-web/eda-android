@@ -86,6 +86,8 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
     private var dinlemeAktif = false
     private var ttsHazir = false
     @Volatile private var pendingAnnouncementText: String? = null
+    private val announcementQueue = mutableListOf<String>()
+    private var announcementSpeaking = false
     private var retryJob: Job? = null
     private var retryAttempt = 0
     @Volatile private var wakeLock: PowerManager.WakeLock? = null
@@ -509,12 +511,7 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
                 val text = intent.getStringExtra("text") ?: ""
                 if (text.isNotBlank()) {
                     android.util.Log.i("EDA-Announcements", "Speak request: $text")
-                    if (!ttsHazir) {
-                        pendingAnnouncementText = text
-                        android.util.Log.i("EDA-Announcements", "TTS not ready; queued announcement")
-                    } else {
-                        speakAnnouncement(text)
-                    }
+                    speakAnnouncement(text)
                 }
             }
 
@@ -622,7 +619,7 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
                         val seviye = (yuzde / 5) * 5
                         if (seviye != sonPilUyariSeviyesi) {
                             sonPilUyariSeviyesi = seviye
-                            konus("Acil! Pil yüzde $yuzde. Hemen şarja tak!") { if (mod == Mod.AKTIF && !Settings.derinUyku) baslatDinleme() }
+                            speakAnnouncement("Acil! Pil yüzde $yuzde. Hemen şarja tak!")
                             continue
                         }
                     }
@@ -631,13 +628,13 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
                         val seviye = (yuzde / 5) * 5
                         if (seviye != sonPilUyariSeviyesi) {
                             sonPilUyariSeviyesi = seviye
-                            konus("Dikkat! Pil yüzde $yuzde. Şarj etmen iyi olur") { if (mod == Mod.AKTIF && !Settings.derinUyku) baslatDinleme() }
+                            speakAnnouncement("Dikkat! Pil yüzde $yuzde. Şarj etmen iyi olur")
                             continue
                         }
                     }
 
                     // ═══ عادی (بالای ۳۰٪) ═══
-                    konus("Pil yüzde $yuzde ${Settings.kullaniciAdi}.") { if (mod == Mod.AKTIF && !Settings.derinUyku) baslatDinleme() }
+                    speakAnnouncement("Pil yüzde $yuzde ${Settings.kullaniciAdi}.")
                 }
             }
         }
@@ -1360,14 +1357,44 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
     }
 
     /**
-     * Temporarily pauses speech recognition so scheduled announcements are
-     * audible even while EDA is in active listening mode, then resumes it.
+     * Serializes spoken announcements. Battery notices take priority over clock
+     * announcements, so if both are due together the battery is spoken first.
+     * Listening is resumed after the complete queue, not between announcements.
      */
     private fun speakAnnouncement(text: String) {
+        if (text.isBlank()) return
         if (!ttsHazir) {
-            pendingAnnouncementText = text
+            // Keep the first pending announcement and let later requests queue
+            // once TextToSpeech has initialized.
+            if (pendingAnnouncementText.isNullOrBlank()) pendingAnnouncementText = text
+            else enqueueAnnouncement(text)
             return
         }
+        enqueueAnnouncement(text)
+        playNextAnnouncement()
+    }
+
+    private fun enqueueAnnouncement(text: String) {
+        if (text.isBlank()) return
+        // Put battery messages before clock announcements when they collide.
+        val isBattery = text.startsWith("Pil yüzde") ||
+            text.startsWith("Dikkat! Pil") || text.startsWith("Acil! Pil")
+        val index = if (isBattery) {
+            announcementQueue.indexOfFirst { it.startsWith("Saat ") }.let {
+                if (it >= 0) it else announcementQueue.size
+            }
+        } else {
+            announcementQueue.size
+        }
+        announcementQueue.add(index, text)
+        android.util.Log.i("EDA-Announcements", "Queued: $text; queueSize=${announcementQueue.size}")
+    }
+
+    private fun playNextAnnouncement() {
+        if (!ttsHazir || announcementSpeaking) return
+        if (announcementQueue.isEmpty()) return
+        val text = announcementQueue.removeAt(0)
+        announcementSpeaking = true
         val shouldResumeListening = mod == Mod.AKTIF && !Settings.derinUyku
         if (dinlemeAktif) {
             try {
@@ -1378,7 +1405,10 @@ class EdaForegroundService : Service(), TextToSpeech.OnInitListener {
             dinlemeAktif = false
         }
         konus(text) {
-            if (shouldResumeListening && mod == Mod.AKTIF && !Settings.derinUyku) {
+            announcementSpeaking = false
+            if (announcementQueue.isNotEmpty()) {
+                playNextAnnouncement()
+            } else if (shouldResumeListening && mod == Mod.AKTIF && !Settings.derinUyku) {
                 serviceScope.launch {
                     delay(350L)
                     if (!dinlemeAktif) baslatDinleme()
