@@ -130,6 +130,11 @@
 
         <receiver android:name=".ai.TermuxDeepChatReceiver" android:exported="false" />
 
+        <!-- Saat ve ertesi gün hava durumu sesli duyuruları -->
+        <receiver
+            android:name=".receiver.AnnouncementReceiver"
+            android:exported="false" />
+
         <!-- Control Panel — WebView + NanoHTTPD -->
         <activity
             android:name=".panel.PanelActivity"
