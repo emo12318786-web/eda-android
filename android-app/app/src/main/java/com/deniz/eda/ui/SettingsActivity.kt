@@ -100,6 +100,32 @@ class SettingsActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, checked -> Settings.incomingCallAnnouncementEnabled = checked }
         }
 
+        findViewById<Switch>(R.id.halfHourlyClockSwitch).apply {
+            isChecked = Settings.halfHourlyClockEnabled
+            setOnCheckedChangeListener { _, checked ->
+                Settings.halfHourlyClockEnabled = checked
+                com.deniz.eda.receiver.AnnouncementScheduler.refresh(this@SettingsActivity)
+                Toast.makeText(
+                    this@SettingsActivity,
+                    if (checked) "Yarım saatlik saat duyurusu açıldı" else "Saat duyurusu kapatıldı",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        findViewById<Switch>(R.id.tomorrowWeatherSwitch).apply {
+            isChecked = Settings.tomorrowWeatherEnabled
+            setOnCheckedChangeListener { _, checked ->
+                Settings.tomorrowWeatherEnabled = checked
+                com.deniz.eda.receiver.AnnouncementScheduler.refresh(this@SettingsActivity)
+                Toast.makeText(
+                    this@SettingsActivity,
+                    if (checked) "Her akşam 22:00 hava tahmini açıldı" else "Hava tahmini kapatıldı",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
         findViewById<Switch>(R.id.conversationHistorySwitch).apply {
             isChecked = Settings.conversationHistoryEnabled
             setOnCheckedChangeListener { _, checked ->
