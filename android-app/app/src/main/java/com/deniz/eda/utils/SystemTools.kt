@@ -64,6 +64,7 @@ Kullanıcı şu tür sorular sorarsa, sadece <TOOL>ADI</TOOL> yaz:
 - Kullanıcı açıkça "günlüğüme yaz" derse → <TOOL>ADD_DIARY: günlük metni</TOOL>
 - Kullanıcı belirli saatli hatırlatma isterse → <TOOL>ADD_REMINDER|SAAT|DAKİKA|hatırlatma metni</TOOL>
 - Kullanıcı açıkça erişilebilir metni okumamı isterse → <TOOL>SCREEN_READ</TOOL>
+- Kullanıcı ekran görüntüsü/ekran fotoğrafı çekmemi isterse (ör. "ekran görüntüsü al", "ekranın fotoğrafını çek", "screenshot al") → <TOOL>SCREENSHOT</TOOL>
 - Kullanıcı ekrandaki görünür metinleri OCR ile okumamı isterse → <TOOL>SCREEN_VISION</TOOL>
 - Kullanıcı ekranda görünen, hassas olmayan bir etikete dokunmamı isterse → <TOOL>SCREEN_TAP: görünen etiket</TOOL>
 - Kullanıcı erişilebilirlik ağacında bulunmayan görünür bir etikete dokunmamı isterse → <TOOL>SCREEN_TAP_VISUAL: OCR'de görünen etiket</TOOL>
@@ -106,6 +107,7 @@ Sen: Merhaba ${Settings.kullaniciAdi}, iyiyim. Sen nasılsın?
                 "OPEN_SOUND_SETTINGS" -> openSettingsPanel(context, "sound")
                 "OPEN_DISPLAY_SETTINGS" -> openSettingsPanel(context, "display")
                 "SCREEN_READ" -> com.deniz.eda.phone.PhoneControlService.run("read")
+                "SCREENSHOT" -> com.deniz.eda.phone.PhoneControlService.run("screenshot")
                 "SCREEN_VISION" -> com.deniz.eda.phone.PhoneControlService.run("vision")
                 "SCREEN_TAP" -> if (arguments.isBlank()) "Dokunulacak ekrandaki etiketi belirt." else com.deniz.eda.phone.PhoneControlService.run("tap", arguments)
                 "SCREEN_TAP_VISUAL" -> if (arguments.isBlank()) "Görsel olarak bulunacak etiketi belirt." else com.deniz.eda.phone.PhoneControlService.run("tap_visual", arguments)
