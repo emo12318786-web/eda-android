@@ -84,7 +84,7 @@ object WeatherUtils {
                 val rainText = if (rain >= 0) " Yağış ihtimali yüzde $rain." else ""
                 val windText = if (!wind.isNaN()) " Rüzgâr saatte yaklaşık ${wind.toInt()} kilometre." else ""
                 val feelsText = if (!feelsTemp.isNaN()) " Hissedilen sıcaklık yaklaşık ${feelsTemp.toInt()} derece." else ""
-                return@withContext "$dayName, $date hava durumu: $conditions. Sıcaklık ${temp.toInt()} derece; günün en düşüğü ${min.toInt()}, en yükseği ${max.toInt()} derece.$feelsText$rainText$windText $clothing"
+                return@withContext "$dayName, $date hava durumu: $conditions. Sıcaklık ${temp.toInt()} derece; günün en düşüğü ${min.toInt()}, en yükseği ${max.toInt()} derece.$feelsText$rainText$windText Kıyafet önerim: $clothing"
             } catch (e: Exception) {
                 "Hava durumu şu an alınamadı $hitap. İnternet bağlantısını kontrol edip tekrar deneyebilirsin."
             }
@@ -120,7 +120,12 @@ object WeatherUtils {
                     val max = daily.getJSONArray("temperature_2m_max").optInt(i, 0)
                     return "$name ${weatherText(code)}, $min ile $max derece"
                 }
-                "${day(0, "Bugün")}. ${day(1, "Yarın")}. $hitap"
+                val current = forecast.json.getJSONObject("current")
+                val feels = current.optDouble("apparent_temperature", current.optDouble("temperature_2m", Double.NaN))
+                val code = current.optInt("weather_code", -1)
+                val rainChance = daily.getJSONArray("precipitation_probability_max").optInt(0, -1)
+                val clothing = if (!feels.isNaN()) clothingAdvice(feels, rainChance) else "Hava sıcaklığına göre kıyafet önerisi şu an oluşturulamadı."
+                "${day(0, "Bugün")}. ${day(1, "Yarın")}. Bugün için kıyafet önerim: $clothing $hitap"
             } catch (e: Exception) {
                 "Hava durumu şu an alınamadı $hitap. İnternet bağlantısını kontrol edip tekrar deneyebilirsin."
             }
