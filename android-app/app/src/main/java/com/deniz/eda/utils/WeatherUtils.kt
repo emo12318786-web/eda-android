@@ -50,7 +50,7 @@ object WeatherUtils {
                 val daily = forecast.daily
                 val hourly = forecast.hourly
                 val dates = daily.getJSONArray("time")
-                val target = LocalDate.now().plusDays(gun.coerceIn(0, 2)).toString()
+                val target = LocalDate.now().plusDays(gun.coerceIn(0, 2).toLong()).toString()
                 var dayIndex = -1
                 for (i in 0 until dates.length()) if (dates.optString(i) == target) { dayIndex = i; break }
                 if (dayIndex < 0) throw IllegalStateException("Forecast date missing")
