@@ -737,7 +737,17 @@ object CommandProcessor {
                 }
             }
 
-            v(metin, "hava", "hawa") -> {
+            // Kıyafet soruları önce ele alınır; kullanıcı "hava durumu"ndan sonra "ne giyeyim?" diye sorabilir.
+            v(metin, "ne giyeyim", "ne giymeliyim", "hangi kıyafet", "hangi kiyafet", "ne giymek uygun", "mont giyeyim mi", "kalın giyeyim mi", "kalin giyeyim mi", "üşür müyüm", "usur muyum", "şemsiye alayım mı", "semsiye alayim mi") -> {
+                val konum = LocationUtils.enDogruKonum(context)
+                if (konum == null) {
+                    KomutSonucu.Cevap("Kıyafet önermek için konumunu almam lazım $hitap. GPS veya konum izni açık mı?")
+                } else {
+                    KomutSonucu.Cevap(WeatherUtils.kiyafetOnerisi(konum.latitude, konum.longitude, hitap))
+                }
+            }
+
+            v(metin, "hava durumu", "hava durumunu söyle", "hava durumunu soyle", "hava nasıl", "hava nasil", "bugün hava", "bugun hava", "hava", "hawa") -> {
                 val konum = LocationUtils.enDogruKonum(context)
                 if (konum == null) {
                     KomutSonucu.Cevap("Hava durumu için konumunu almam lazım $hitap. GPS açık mı?")
