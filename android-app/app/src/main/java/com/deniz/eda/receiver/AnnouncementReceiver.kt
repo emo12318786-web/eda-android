@@ -80,7 +80,21 @@ class AnnouncementReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun tomorrowWeather(context: Context): String {
+    private fun tomorrowWeather(context: Context): String = try {
+        tomorrowWeatherOpenMeteo(context)
+    } catch (e: Exception) {
+        Log.w("EDA-Announcements", "Open-Meteo tomorrow forecast failed; trying wttr.in: ${e.message}", e)
+        wttrFallback(context, tomorrow = true) ?: throw e
+    }
+
+    private fun todayWeather(context: Context): String = try {
+        todayWeatherOpenMeteo(context)
+    } catch (e: Exception) {
+        Log.w("EDA-Announcements", "Open-Meteo today forecast failed; trying wttr.in: ${e.message}", e)
+        wttrFallback(context, tomorrow = false) ?: throw e
+    }
+
+    private fun tomorrowWeatherOpenMeteo(context: Context): String {
         val location = getLocation(context)
         // Tabriz fallback is used only when Android has no permitted last-known location.
         val lat = location?.latitude ?: 38.08
@@ -142,7 +156,7 @@ class AnnouncementReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun todayWeather(context: Context): String {
+    private fun todayWeatherOpenMeteo(context: Context): String {
         val location = getLocation(context)
         val lat = location?.latitude ?: 38.08
         val lon = location?.longitude ?: 46.29
@@ -196,6 +210,76 @@ class AnnouncementReceiver : BroadcastReceiver() {
             val windText = if (!wind.isNaN()) " Rüzgâr saatte yaklaşık ${wind.toInt()} kilometre." else ""
             val feelsText = if (!feelsTemp.isNaN()) " Hissedilen sıcaklık yaklaşık ${feelsTemp.toInt()} derece." else ""
             return "Bugün, $dateText: $conditions, sıcaklık yaklaşık ${temp.toInt()} derece. Günün tahmini en düşük ${validTemps.minOrNull()!!.toInt()}, en yüksek ${validTemps.maxOrNull()!!.toInt()} derece.$feelsText$rainText$windText $clothing"
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+
+    /**
+     * Secondary weather provider for networks where api.open-meteo.com is unreachable.
+     * wttr.in returns current conditions and a multi-day hourly forecast as JSON.
+     */
+    private fun wttrFallback(context: Context, tomorrow: Boolean): String? {
+        val location = getLocation(context)
+        val lat = location?.latitude ?: 38.08
+        val lon = location?.longitude ?: 46.29
+        val url = URL("https://wttr.in/$lat,$lon?format=j1")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000
+            readTimeout = 10000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "EDA-Android/1.8 (weather fallback)")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("wttr.in HTTP ${connection.responseCode}")
+            }
+            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val days = json.optJSONArray("weather") ?: return null
+            val dayIndex = if (tomorrow) 1 else 0
+            if (days.length() <= dayIndex) return null
+            val day = days.getJSONObject(dayIndex)
+            val hours = day.optJSONArray("hourly") ?: return null
+            if (hours.length() == 0) return null
+            val targetHour = if (tomorrow) 1200 else java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) * 100
+            var selected = hours.getJSONObject(0)
+            var selectedDistance = Int.MAX_VALUE
+            for (i in 0 until hours.length()) {
+                val item = hours.getJSONObject(i)
+                val hour = item.optString("time").toIntOrNull() ?: continue
+                val distance = kotlin.math.abs(hour - targetHour)
+                if (distance < selectedDistance) {
+                    selected = item
+                    selectedDistance = distance
+                }
+            }
+            val temp = selected.optString("tempC").toDoubleOrNull() ?: return null
+            val feels = selected.optString("FeelsLikeC").toDoubleOrNull() ?: temp
+            val rain = selected.optString("chanceofrain").toIntOrNull() ?: -1
+            val wind = selected.optString("windspeedKmph").toIntOrNull()
+            val condition = selected.optJSONArray("weatherDesc")
+                ?.optJSONObject(0)?.optString("value")?.takeIf { it.isNotBlank() } ?: "hava durumu değişken"
+            val min = day.optString("mintempC").toIntOrNull() ?: temp.toInt()
+            val max = day.optString("maxtempC").toIntOrNull() ?: temp.toInt()
+            val dateRaw = day.optString("date")
+            val dateText = runCatching {
+                LocalDate.parse(dateRaw).format(DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR")))
+            }.getOrDefault(if (tomorrow) "yarın" else "bugün")
+            val clothing = when {
+                feels <= 2 -> "Kalın kışlık mont, sıcak katmanlar ve atkı giy; bere ve eldiven de iyi olur."
+                feels <= 8 -> "Kalın ve sıcak tutan bir mont giy."
+                feels <= 14 -> "Mont veya kalın ceket giy."
+                feels <= 19 -> "İnce mont ya da ceket al."
+                feels <= 25 -> "Rahat kıyafetler uygun; ince bir katman alabilirsin."
+                else -> "Hafif, nefes alan kıyafetler giy."
+            }
+            val rainText = if (rain >= 50) " Yağış ihtimali yüzde $rain; şemsiye al." else ""
+            val windText = wind?.let { " Rüzgâr saatte yaklaşık $it kilometre." } ?: ""
+            val label = if (tomorrow) "Yarın" else "Bugün"
+            val tempText = if (tomorrow) "öğle saatlerinde yaklaşık ${temp.toInt()} derece" else "yaklaşık ${temp.toInt()} derece"
+            return "$label, $dateText: $condition, $tempText; günün en düşüğü $min, en yükseği $max derece. Hissedilen ${feels.toInt()} derece.$rainText$windText Kıyafet önerim: $clothing"
         } finally {
             connection.disconnect()
         }
